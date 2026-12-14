@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Team Tracker</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Team Tracker</h1>
+      <p id="scope" class="muted">Loading…</p>
+    </div>
+    <div class="controls">
+      <div class="seg" id="days">
+        <button data-days="7">7d</button>
+        <button data-days="14">14d</button>
+        <button data-days="30">30d</button>
+      </div>
+      <button id="refresh" class="btn">↻ Refresh</button>
+      <a id="csv" class="btn ghost" href="/api/export.csv">⬇ CSV</a>
+    </div>
+  </header>
+
+  <div id="alert" class="alert" hidden></div>
+
+  <main>
+    <section class="kpis" id="kpis"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Commits per day</h2>
+        <span class="muted" id="chart-note"></span>
+      </div>
+      <div id="chart" class="chart"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Repositories</h2>
+        <div class="filters">
+          <input id="search" type="search" placeholder="Filter repos…" />
+          <div class="seg" id="status-filter">
+            <button data-status="all" class="on">All</button>
+            <button data-status="active">Active</button>
+            <button data-status="quiet">Quiet</button>
+            <button data-status="stale">Stale</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="repos">
+          <thead>
+            <tr>
+              <th data-sort="name">Repo</th>
+              <th data-sort="status">Status</th>
+              <th data-sort="daysSincePush" class="num">Last push</th>
+              <th data-sort="commits" class="num">Commits</th>
+              <th data-sort="prsMerged" class="num">PRs merged</th>
+              <th data-sort="openPrs" class="num">Open PRs</th>
+              <th data-sort="openIssues" class="num">Issues</th>
+              <th>Who</th>
+              <th>Latest commit</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head"><h2>People</h2></div>
+        <div class="table-wrap">
+          <table id="people">
+            <thead>
+              <tr><th>Who</th><th class="num">Commits</th><th class="num">PRs opened</th><th class="num">PRs merged</th><th class="num">Repos</th><th class="num">Last active</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Recent activity</h2></div>
+        <ul id="feed" class="feed"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="muted" id="foot"></footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

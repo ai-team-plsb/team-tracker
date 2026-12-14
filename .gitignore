@@ -1,0 +1,7 @@
+node_modules/
+.env
+data/snapshots/*.json
+data/snapshots/*.csv
+!data/snapshots/.gitkeep
+.DS_Store
+Thumbs.db

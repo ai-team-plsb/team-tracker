@@ -1,0 +1,16 @@
+{
+  "name": "team-tracker",
+  "version": "0.1.0",
+  "description": "Track pushes, pull requests and progress across all repos in a GitHub org or team",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "snapshot": "node scripts/snapshot.js",
+    "check": "node scripts/check.js"
+  }
+}
