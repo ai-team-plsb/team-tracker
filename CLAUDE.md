@@ -18,6 +18,7 @@ Local dashboard + snapshot CLI. **Zero npm dependencies** — Node 18+ built-ins
 - `src/csv.js` — CSV writer (UTF-8 BOM for Excel)
 - `public/` — vanilla HTML/CSS/JS dashboard + `login.html`, no build step
 - `scripts/` — `snapshot.js`, `check.js`, `build-site.js`
+- `docs/Team-Tracker-PRD-Architecture.docx` — PRD + architecture document (update when behaviour changes)
 - `public/static-data.js` — static mode (`window.TT_STATIC`, injected by the build): decrypts `data.enc.json` in the browser (PBKDF2 → AES-GCM), stores the derived key, not the password
 - `.github/workflows/pages.yml` — hourly build + deploy to GitHub Pages. Secrets: `TRACKER_TOKEN`, `DASHBOARD_USER`, `DASHBOARD_PASSWORD`
 
