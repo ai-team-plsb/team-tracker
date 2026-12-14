@@ -28,6 +28,19 @@ const num = (k, d) => {
   const n = Number(env(k, d));
   return Number.isFinite(n) && n > 0 ? n : d;
 };
+// people.json: { "aliases": { "git name or login": "GitHub login to show instead" } } (keys case-insensitive)
+function loadAliases() {
+  const file = path.join(ROOT, 'people.json');
+  if (!existsSync(file)) return {};
+  try {
+    const { aliases = {} } = JSON.parse(readFileSync(file, 'utf8'));
+    return Object.fromEntries(Object.entries(aliases).map(([k, v]) => [k.trim().toLowerCase(), String(v).trim()]));
+  } catch (e) {
+    console.warn(`⚠ people.json ignored: ${e.message}`);
+    return {};
+  }
+}
+
 const bool = (k, d) => {
   const v = env(k, String(d)).toLowerCase();
   return v === 'true' || v === '1' || v === 'yes';
@@ -43,6 +56,10 @@ export const config = {
   repos: env('GITHUB_REPOS').split(',').map((s) => s.trim()).filter(Boolean),
   skipArchived: bool('SKIP_ARCHIVED', true),
   skipForks: bool('SKIP_FORKS', true),
+  // Count commits on every branch (deduped by sha), not just the default branch
+  allBranches: bool('ALL_BRANCHES', true),
+  maxBranches: num('MAX_BRANCHES', 30),
+  aliases: loadAliases(),
   days: num('DAYS', 14),
   activeDays: num('ACTIVE_DAYS', 7),
   staleDays: num('STALE_DAYS', 30),

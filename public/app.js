@@ -146,7 +146,7 @@ function renderChart(daily) {
       <div class="lbl">${label}&nbsp;</div></div>`;
   }).join('');
   const total = daily.reduce((n, x) => n + x.commits, 0);
-  $('#chart-note').textContent = `${total} commits over ${daily.length} days · default branches only · click a bar to filter People`;
+  $('#chart-note').textContent = `${total} commits over ${daily.length} days · ${state.allBranches === false ? 'default branches only' : 'all branches'} · click a bar to filter People`;
   $('#chart').classList.toggle('picked', !!state.range.from && state.range.from === state.range.to);
 }
 
@@ -178,7 +178,7 @@ function renderRepos() {
       <td class="num">${r.openPrs}${r.oldestOpenPrDays > 7 ? ` <span class="warn" title="Oldest open PR">(${r.oldestOpenPrDays}d)</span>` : ''}</td>
       <td class="num">${r.openIssues}</td>
       <td><div class="avatars">${r.contributors.slice(0, 4).map((c) => `<span class="tag" title="${c.count} commits · ${c.prs || 0} PRs">${esc(c.login)}${c.count ? `<b>${c.count}</b>` : ''}${c.prs ? `<b class="pr">${c.prs} PR</b>` : ''}</span>`).join('')}${r.contributors.length > 4 ? `<span class="tag muted" title="${esc(r.contributors.slice(4).map((c) => c.login).join(', '))}">+${r.contributors.length - 4}</span>` : ''}</div></td>
-      <td class="msg">${r.lastCommit ? `<a href="${esc(r.lastCommit.url)}" title="${esc(r.lastCommit.message)}" target="_blank" rel="noopener">${esc(r.lastCommit.message)}</a><div class="sub-line">${esc(r.lastCommit.author)} · ${ago(r.lastCommit.date)}</div>` : '<span class="muted">No commits in window</span>'}</td>
+      <td class="msg">${r.lastCommit ? `<a href="${esc(r.lastCommit.url)}" title="${esc(r.lastCommit.message)}" target="_blank" rel="noopener">${esc(r.lastCommit.message)}</a><div class="sub-line">${esc(r.lastCommit.author)} · ${ago(r.lastCommit.date)}${r.lastCommit.branch ? ` · <span class="branch">${esc(r.lastCommit.branch)}</span>` : ''}</div>` : '<span class="muted">No commits in window</span>'}</td>
     </tr>`).join('') : `<tr><td colspan="9" class="empty">No repositories match.</td></tr>`;
 }
 
@@ -258,7 +258,7 @@ function renderFeed(items) {
     <li>
       <span class="ic ${esc(e.type)}" title="${esc(e.type)}">${svg(ic, 15)}</span>
       <div class="t">
-        <div class="head"><b>${esc(e.who)}</b> ${verb} <b>${esc(e.repo)}</b></div>
+        <div class="head"><b>${esc(e.who)}</b> ${verb} <b>${esc(e.repo)}</b>${e.branch ? ` <span class="branch">${esc(e.branch)}</span>` : ''}</div>
         <a class="text" href="${esc(e.url)}" target="_blank" rel="noopener" title="${esc(e.text)}">${esc(e.text)}</a>
       </div>
       <span class="when">${ago(e.date)}</span>
@@ -317,6 +317,7 @@ $('#logout').addEventListener('click', async () => {
     if (isStatic && !bundle.windows[state.days]) state.days = null; // only the published windows exist
     state.days ??= cfg.days;
     state.activeDays = cfg.activeDays;
+    state.allBranches = cfg.allBranches;
     if (cfg.problems?.length) showAlert(cfg.problems.join('\n') + '\n→ Copy .env.example to .env and fill it in, then restart.');
     if (!cfg.owner && cfg.mode === 'org') return;
   } catch (e) {

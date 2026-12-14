@@ -41,10 +41,37 @@ function statusFor(pushedAt, now) {
   return 'stale';
 }
 
+// Map a git name / login to the canonical person from people.json
+const person = (who) => (who && config.aliases[who.toLowerCase()]) || who;
+
+// Commits since window start, newest first, deduped by sha. Default branch first so a
+// commit already merged is attributed to it; other branches tag commits with `branch`.
+async function windowCommits(repo, sinceIso) {
+  const base = `/repos/${repo.full_name}`;
+  const fetchBranch = (sha) => ghAll(`${base}/commits`, { ...opts(), params: { sha, since: sinceIso } }, { max: 500 });
+  const main = await fetchBranch(repo.default_branch);
+  let capped = main.length >= 500;
+  const seen = new Set(main.map((c) => c.sha));
+  const all = [...main];
+  if (config.allBranches) {
+    const branches = (await ghAll(`${base}/branches`, opts(), { max: 100 }))
+      .map((b) => b.name)
+      .filter((n) => n !== repo.default_branch)
+      .slice(0, config.maxBranches);
+    for (const name of branches) {
+      const list = await fetchBranch(name);
+      capped ||= list.length >= 500;
+      for (const c of list) if (!seen.has(c.sha)) { seen.add(c.sha); all.push({ ...c, branch: name }); }
+    }
+  }
+  all.sort((a, b) => (b.commit.author?.date || '').localeCompare(a.commit.author?.date || ''));
+  return { commits: all, capped };
+}
+
 async function repoMetrics(repo, sinceIso, now) {
   const base = `/repos/${repo.full_name}`;
-  const [commits, openPulls, recentClosed] = await Promise.all([
-    ghAll(`${base}/commits`, { ...opts(), params: { since: sinceIso } }, { max: 500 }),
+  const [{ commits, capped }, openPulls, recentClosed] = await Promise.all([
+    windowCommits(repo, sinceIso),
     ghAll(`${base}/pulls`, { ...opts(), params: { state: 'open' } }, { max: 300 }),
     gh(`${base}/pulls`, { ...opts(), params: { state: 'closed', sort: 'updated', direction: 'desc', per_page: 100 } })
       .then((r) => r.data),
@@ -55,12 +82,13 @@ async function repoMetrics(repo, sinceIso, now) {
   const allPulls = [...openPulls, ...recentClosed];
   const openedInWindow = allPulls.filter((p) => new Date(p.created_at) >= since);
 
-  const authorOf = (c) => c.author?.login || c.commit?.author?.name || 'unknown';
+  const authorOf = (c) => person(c.author?.login || c.commit?.author?.name || 'unknown');
+  const prAuthor = (p) => person(p.user?.login);
   // Commit authors + PR authors (opened or merged in window), so PR-only contributors still show up
   const contributors = {};
   const contributor = (who) => (contributors[who] ??= { login: who, count: 0, prs: new Set() });
   for (const c of commits) contributor(authorOf(c)).count++;
-  for (const p of [...openedInWindow, ...merged]) if (p.user?.login) contributor(p.user.login).prs.add(p.number);
+  for (const p of [...openedInWindow, ...merged]) if (prAuthor(p)) contributor(prAuthor(p)).prs.add(p.number);
 
   const last = commits[0];
   const oldestOpenPr = openPulls.reduce((a, p) => (!a || p.created_at < a ? p.created_at : a), null);
@@ -76,7 +104,7 @@ async function repoMetrics(repo, sinceIso, now) {
     daysSincePush: repo.pushed_at ? Math.max(0, Math.floor((now - new Date(repo.pushed_at)) / DAY)) : null,
     status: statusFor(repo.pushed_at, now),
     commits: commits.length,
-    commitsCapped: commits.length >= 500,
+    commitsCapped: capped,
     contributors: Object.values(contributors)
       .map((c) => ({ login: c.login, count: c.count, prs: c.prs.size }))
       .sort((a, b) => b.count + b.prs - (a.count + a.prs)),
@@ -93,6 +121,7 @@ async function repoMetrics(repo, sinceIso, now) {
           author: authorOf(last),
           date: last.commit.author?.date,
           url: last.html_url,
+          branch: last.branch || null,
         }
       : null,
     // Raw items for the activity feed / daily chart (trimmed in final payload)
@@ -103,10 +132,11 @@ async function repoMetrics(repo, sinceIso, now) {
       date: c.commit.author?.date,
       text: (c.commit.message || '').split('\n')[0].slice(0, 120),
       url: c.html_url,
+      branch: c.branch || null,
     })),
     _prs: [
-      ...openedInWindow.map((p) => ({ type: 'pr_opened', repo: repo.name, who: p.user?.login, date: p.created_at, text: `#${p.number} ${p.title}`, url: p.html_url })),
-      ...merged.map((p) => ({ type: 'pr_merged', repo: repo.name, who: p.user?.login, date: p.merged_at, text: `#${p.number} ${p.title}`, url: p.html_url })),
+      ...openedInWindow.map((p) => ({ type: 'pr_opened', repo: repo.name, who: prAuthor(p), date: p.created_at, text: `#${p.number} ${p.title}`, url: p.html_url })),
+      ...merged.map((p) => ({ type: 'pr_merged', repo: repo.name, who: prAuthor(p), date: p.merged_at, text: `#${p.number} ${p.title}`, url: p.html_url })),
     ],
   };
 }

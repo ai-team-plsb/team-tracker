@@ -36,7 +36,7 @@ const bundle = {
   config: {
     owner: config.owner, mode: config.ownerType, team: config.ownerType === 'org' ? config.team || null : null,
     days: WINDOWS.includes(config.days) ? config.days : 14,
-    activeDays: config.activeDays, staleDays: config.staleDays, problems: [], auth: true,
+    activeDays: config.activeDays, staleDays: config.staleDays, allBranches: config.allBranches, problems: [], auth: true,
   },
   windows,
 };

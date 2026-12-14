@@ -111,7 +111,7 @@ const server = http.createServer(async (req, res) => {
       await resolveOwner(gh).catch(() => {});
       return send(res, 200, {
         owner: config.owner, mode: config.ownerType, auth: !!config.dashPassword, team: config.ownerType === 'org' ? config.team || null : null, days: config.days,
-        activeDays: config.activeDays, staleDays: config.staleDays,
+        activeDays: config.activeDays, staleDays: config.staleDays, allBranches: config.allBranches,
         problems: configProblems(), rateLimit: getRateLimit(),
       });
     }

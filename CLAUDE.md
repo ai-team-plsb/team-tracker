@@ -26,14 +26,14 @@ Local dashboard + snapshot CLI. **Zero npm dependencies** — Node 18+ built-ins
 - **GitHub Pages** (Actions): static, data refreshed hourly. Pages can't keep secrets, so all data is published only encrypted. Keep public asset paths relative (site lives under `/team-tracker/`)
 
 ## How metrics are defined
-- **Commits**: commits on the default branch since window start (capped at 500/repo, shown as `500+`)
+- **Commits**: commits on all branches since window start, deduped by sha (default branch first; others tagged with `branch`). `ALL_BRANCHES=false` = default only. Capped at 500/branch, shown as `500+`
 - **PRs opened / merged**: from open PRs + last 100 closed PRs per repo, filtered to window
 - **Open issues**: `open_issues_count` minus open PRs
 - **Status**: active = pushed ≤ `ACTIVE_DAYS`, quiet = ≤ `STALE_DAYS`, else stale (any branch push counts)
-- **People**: rollup of commit authors + PR authors (GitHub login, else git author name)
+- **People**: rollup of commit authors + PR authors (GitHub login, else git author name), merged via `people.json` aliases
 
 ## API cost
-~3 requests per repo per refresh (+ pagination). 5000/hr with a token. Cache = `CACHE_MINUTES`.
+~4 requests per repo + 1 per extra branch per refresh (+ pagination). 5000/hr with a token. Cache = `CACHE_MINUTES`. The Pages build collects 3 windows (7/14/30d) per run.
 
 ## Conventions
 - ESM (`"type": "module"`), async/await, no TypeScript
@@ -43,8 +43,6 @@ Local dashboard + snapshot CLI. **Zero npm dependencies** — Node 18+ built-ins
 
 ## Backlog / ideas
 - History view: read `data/snapshots/*.json` to chart week-over-week trends per repo
-- Commits across all branches (use `/repos/{o}/{r}/branches` + per-branch commits, dedupe by sha)
 - Weekly digest to Telegram / Slack / email (scheduled `npm run snapshot` + webhook)
 - Per-repo drill-down page (PR review time, open PR age, CI status via checks API)
-- Map GitHub logins to real names via a `people.json`
 - Milestone / project-board progress (% issues closed per milestone)
