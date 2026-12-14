@@ -177,7 +177,7 @@ function renderRepos() {
       <td class="num">${r.prsMerged}</td>
       <td class="num">${r.openPrs}${r.oldestOpenPrDays > 7 ? ` <span class="warn" title="Oldest open PR">(${r.oldestOpenPrDays}d)</span>` : ''}</td>
       <td class="num">${r.openIssues}</td>
-      <td><div class="avatars">${r.contributors.slice(0, 4).map((c) => `<span class="tag">${esc(c.login)}<b>${c.count}</b></span>`).join('')}</div></td>
+      <td><div class="avatars">${r.contributors.slice(0, 4).map((c) => `<span class="tag" title="${c.count} commits · ${c.prs || 0} PRs">${esc(c.login)}${c.count ? `<b>${c.count}</b>` : ''}${c.prs ? `<b class="pr">${c.prs} PR</b>` : ''}</span>`).join('')}${r.contributors.length > 4 ? `<span class="tag muted" title="${esc(r.contributors.slice(4).map((c) => c.login).join(', '))}">+${r.contributors.length - 4}</span>` : ''}</div></td>
       <td class="msg">${r.lastCommit ? `<a href="${esc(r.lastCommit.url)}" title="${esc(r.lastCommit.message)}" target="_blank" rel="noopener">${esc(r.lastCommit.message)}</a><div class="sub-line">${esc(r.lastCommit.author)} · ${ago(r.lastCommit.date)}</div>` : '<span class="muted">No commits in window</span>'}</td>
     </tr>`).join('') : `<tr><td colspan="9" class="empty">No repositories match.</td></tr>`;
 }

@@ -56,8 +56,11 @@ async function repoMetrics(repo, sinceIso, now) {
   const openedInWindow = allPulls.filter((p) => new Date(p.created_at) >= since);
 
   const authorOf = (c) => c.author?.login || c.commit?.author?.name || 'unknown';
+  // Commit authors + PR authors (opened or merged in window), so PR-only contributors still show up
   const contributors = {};
-  for (const c of commits) contributors[authorOf(c)] = (contributors[authorOf(c)] || 0) + 1;
+  const contributor = (who) => (contributors[who] ??= { login: who, count: 0, prs: new Set() });
+  for (const c of commits) contributor(authorOf(c)).count++;
+  for (const p of [...openedInWindow, ...merged]) if (p.user?.login) contributor(p.user.login).prs.add(p.number);
 
   const last = commits[0];
   const oldestOpenPr = openPulls.reduce((a, p) => (!a || p.created_at < a ? p.created_at : a), null);
@@ -74,9 +77,9 @@ async function repoMetrics(repo, sinceIso, now) {
     status: statusFor(repo.pushed_at, now),
     commits: commits.length,
     commitsCapped: commits.length >= 500,
-    contributors: Object.entries(contributors)
-      .sort((a, b) => b[1] - a[1])
-      .map(([login, count]) => ({ login, count })),
+    contributors: Object.values(contributors)
+      .map((c) => ({ login: c.login, count: c.count, prs: c.prs.size }))
+      .sort((a, b) => b.count + b.prs - (a.count + a.prs)),
     openPrs: openPulls.length,
     draftPrs: openPulls.filter((p) => p.draft).length,
     oldestOpenPrDays: oldestOpenPr ? Math.floor((now - new Date(oldestOpenPr)) / DAY) : null,
@@ -223,7 +226,7 @@ export function repoCsv(summary) {
     ['open_prs', (r) => r.openPrs],
     ['oldest_open_pr_days', (r) => r.oldestOpenPrDays],
     ['open_issues', (r) => r.openIssues],
-    ['contributors', (r) => r.contributors.map((c) => `${c.login}(${c.count})`).join(' ')],
+    ['contributors', (r) => r.contributors.map((c) => `${c.login}(${c.count}${c.prs ? `+${c.prs}pr` : ''})`).join(' ')],
     ['last_commit', (r) => r.lastCommit?.message],
     ['last_commit_by', (r) => r.lastCommit?.author],
     ['url', (r) => r.url],
