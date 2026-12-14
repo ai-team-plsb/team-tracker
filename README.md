@@ -36,6 +36,22 @@ Saves `data/snapshots/YYYY-MM-DD_14d.json` and `.csv` (opens in Excel).
 To run it every day automatically: Windows Task Scheduler → Create Basic Task → Action "Start a program" →
 Program `npm.cmd`, Arguments `run snapshot`, Start in = this folder.
 
+## Publish on GitHub Pages
+
+The workflow in `.github/workflows/pages.yml` collects data every hour and publishes the dashboard to
+`https://<user>.github.io/team-tracker/`. The data is **encrypted with the dashboard password** before
+publishing — the token never leaves GitHub Secrets, and the published file is unreadable without the password.
+
+1. Repo **Settings → Secrets and variables → Actions → New repository secret**:
+   - `TRACKER_TOKEN` — classic token with `repo` scope (same as `GITHUB_TOKEN` in `.env`)
+   - `DASHBOARD_USER` / `DASHBOARD_PASSWORD` — the sign-in for the site
+2. **Settings → Pages → Source: GitHub Actions**
+3. **Actions → Publish dashboard → Run workflow** (afterwards it runs hourly and on every push to `main`)
+
+Optional repository *variables*: `OWNER_TYPE`, `GITHUB_OWNER`, `REPO_AFFILIATION`, `GITHUB_REPOS`.
+Changing the password signs everyone out. GitHub pauses scheduled workflows after 60 days with no commits —
+re-enable it from the Actions tab if that happens.
+
 ## What you see
 - **KPIs**: repos tracked, active, stale, commits, PRs merged, open PRs, contributors
 - **Commits per day** across all repos

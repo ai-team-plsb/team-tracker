@@ -3,45 +3,113 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Team Tracker</title>
-  <link rel="stylesheet" href="/style.css" />
+  <title>Team Tracker · Pepper Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="top">
+  <nav class="nav">
+    <div class="container nav-inner">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+        </div>
+        <span class="brand-name">Team Tracker</span>
+        <span class="brand-sep"></span>
+        <span class="brand-org">Pepper Labs</span>
+      </div>
+      <div class="nav-right">
+        <span class="live"><span class="live-dot"></span>GitHub connected</span>
+        <button id="logout" class="nav-btn" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+          Sign out
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <header class="container page-head">
     <div>
-      <h1>Team Tracker</h1>
+      <div class="eyebrow">Engineering overview</div>
+      <h1>Repository activity</h1>
       <p id="scope" class="muted">Loading…</p>
     </div>
     <div class="controls">
-      <div class="seg" id="days">
-        <button data-days="7">7d</button>
-        <button data-days="14">14d</button>
-        <button data-days="30">30d</button>
+      <div class="seg" id="days" role="group" aria-label="Time window">
+        <button data-days="7">7 days</button>
+        <button data-days="14">14 days</button>
+        <button data-days="30">30 days</button>
       </div>
       <button id="refresh" class="btn">↻ Refresh</button>
-      <a id="csv" class="btn ghost" href="/api/export.csv">⬇ CSV</a>
+      <a id="csv" class="btn ghost" href="/api/export.csv">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        Export CSV
+      </a>
     </div>
   </header>
 
-  <div id="alert" class="alert" hidden></div>
+  <div class="container"><div id="alert" class="alert" hidden></div></div>
 
-  <main>
+  <main class="container">
     <section class="kpis" id="kpis"></section>
 
     <section class="card">
       <div class="card-head">
-        <h2>Commits per day</h2>
-        <span class="muted" id="chart-note"></span>
+        <div>
+          <h2>Commits per day</h2>
+          <p class="card-sub muted" id="chart-note"></p>
+        </div>
       </div>
       <div id="chart" class="chart"></div>
     </section>
 
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head">
+          <div><h2>People</h2><p class="card-sub muted" id="people-sub">Contributors in this window</p></div>
+          <div class="date-filter">
+            <div class="seg" id="people-preset" role="group" aria-label="Date presets">
+              <button data-preset="all" class="on">All</button>
+              <button data-preset="today">Today</button>
+              <button data-preset="yesterday">Yesterday</button>
+              <button data-preset="7">7 days</button>
+            </div>
+            <div class="range">
+              <input type="date" id="people-from" aria-label="From date" />
+              <span class="muted">–</span>
+              <input type="date" id="people-to" aria-label="To date" />
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap scroll">
+          <table id="people">
+            <thead>
+              <tr><th>Member</th><th class="num">Commits</th><th class="num">PRs opened</th><th class="num">PRs merged</th><th class="num">Repos</th><th class="num">Last active</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div><h2>Recent activity</h2><p class="card-sub muted">Pushes and pull requests</p></div>
+        </div>
+        <ul id="feed" class="feed scroll"></ul>
+      </section>
+    </div>
+
     <section class="card">
       <div class="card-head">
-        <h2>Repositories</h2>
+        <div><h2>Repositories</h2><p class="card-sub muted">Click a column header to sort</p></div>
         <div class="filters">
-          <input id="search" type="search" placeholder="Filter repos…" />
-          <div class="seg" id="status-filter">
+          <div class="search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="search" type="search" placeholder="Search repositories…" />
+          </div>
+          <div class="seg" id="status-filter" role="group" aria-label="Status filter">
             <button data-status="all" class="on">All</button>
             <button data-status="active">Active</button>
             <button data-status="quiet">Quiet</button>
@@ -53,14 +121,14 @@
         <table id="repos">
           <thead>
             <tr>
-              <th data-sort="name">Repo</th>
+              <th data-sort="name">Repository</th>
               <th data-sort="status">Status</th>
               <th data-sort="daysSincePush" class="num">Last push</th>
               <th data-sort="commits" class="num">Commits</th>
               <th data-sort="prsMerged" class="num">PRs merged</th>
               <th data-sort="openPrs" class="num">Open PRs</th>
               <th data-sort="openIssues" class="num">Issues</th>
-              <th>Who</th>
+              <th>Contributors</th>
               <th>Latest commit</th>
             </tr>
           </thead>
@@ -68,28 +136,12 @@
         </table>
       </div>
     </section>
-
-    <div class="two-col">
-      <section class="card">
-        <div class="card-head"><h2>People</h2></div>
-        <div class="table-wrap">
-          <table id="people">
-            <thead>
-              <tr><th>Who</th><th class="num">Commits</th><th class="num">PRs opened</th><th class="num">PRs merged</th><th class="num">Repos</th><th class="num">Last active</th></tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-head"><h2>Recent activity</h2></div>
-        <ul id="feed" class="feed"></ul>
-      </section>
-    </div>
   </main>
 
-  <footer class="muted" id="foot"></footer>
-  <script type="module" src="/app.js"></script>
+  <footer class="container foot">
+    <span id="foot"></span>
+    <span>© Pepper Labs · Team Tracker</span>
+  </footer>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

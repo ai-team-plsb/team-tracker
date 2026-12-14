@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, randomBytes } from 'node:crypto';
 import { config, configProblems, resolveOwner, ROOT } from './src/config.js';
 import { getSummary, repoCsv } from './src/tracker.js';
 import { gh, getRateLimit } from './src/github.js';
@@ -23,24 +23,94 @@ const same = (a, b) => {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 };
+// ---------- Login sessions (cookie-based, in memory — a restart signs everyone out) ----------
+const COOKIE = 'tt_session';
+const sessions = new Map(); // token -> expiresAt
+const SESSION_MS = { short: 12 * 3600e3, long: 30 * 86400e3 };
+const failures = new Map(); // ip -> { count, first }
+const MAX_FAILS = 5, LOCK_MS = 15 * 60e3;
+
+const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k).map(([k, ...v]) => [k, v.join('=')]));
+const isHttps = (req) => req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https';
+const clientIp = (req) => req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+
 function authorized(req) {
   if (!config.dashPassword) return true;
-  const m = /^Basic (.+)$/.exec(req.headers.authorization || '');
-  if (!m) return false;
-  const [user, ...rest] = Buffer.from(m[1], 'base64').toString().split(':');
-  return same(user, config.dashUser) && same(rest.join(':'), config.dashPassword);
+  const token = cookies(req)[COOKIE];
+  const exp = token && sessions.get(token);
+  if (!exp) return false;
+  if (exp < Date.now()) { sessions.delete(token); return false; }
+  return true;
+}
+
+function sessionCookie(req, token, maxAgeMs) {
+  const parts = [`${COOKIE}=${token}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
+  if (maxAgeMs != null) parts.push(`Max-Age=${Math.floor(maxAgeMs / 1000)}`);
+  if (isHttps(req)) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function readJson(req, limit = 10_000) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > limit) { reject(Object.assign(new Error('Body too large'), { status: 413 })); req.destroy(); } });
+    req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { reject(Object.assign(new Error('Invalid JSON'), { status: 400 })); } });
+    req.on('error', reject);
+  });
+}
+
+async function handleLogin(req, res) {
+  if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+  if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(res, 415, { error: 'Expected JSON' });
+  const ip = clientIp(req);
+  let f = failures.get(ip);
+  if (f && Date.now() - f.first > LOCK_MS) { failures.delete(ip); f = null; }
+  if (f?.count >= MAX_FAILS) {
+    return send(res, 429, { error: `Too many attempts. Try again in ${Math.ceil((f.first + LOCK_MS - Date.now()) / 60000)} min.` });
+  }
+  const { username = '', password = '', remember = false } = await readJson(req);
+  const ok = config.dashPassword && same(String(username), config.dashUser) && same(String(password), config.dashPassword);
+  if (!ok) {
+    f ??= { count: 0, first: Date.now() };
+    f.count++;
+    failures.set(ip, f);
+    await new Promise((r) => setTimeout(r, 600)); // slow down guessing
+    return send(res, 401, { error: f.count >= MAX_FAILS ? 'Too many attempts. Try again in 15 min.' : 'Incorrect username or password.' });
+  }
+  failures.delete(ip);
+  const token = randomBytes(32).toString('hex');
+  const ttl = remember ? SESSION_MS.long : SESSION_MS.short;
+  sessions.set(token, Date.now() + ttl);
+  return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': sessionCookie(req, token, remember ? ttl : null) });
 }
 
 const server = http.createServer(async (req, res) => {
-  if (!authorized(req)) {
-    return send(res, 401, 'Login required', 'text/plain', { 'WWW-Authenticate': 'Basic realm="Team Tracker", charset="UTF-8"' });
-  }
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
+    // Public routes: login page + login/logout API
+    if (url.pathname === '/login') {
+      if (!config.dashPassword || authorized(req)) return send(res, 302, '', 'text/plain', { Location: '/' });
+      return send(res, 200, await readFile(path.join(PUBLIC, 'login.html')), TYPES['.html']);
+    }
+    if (url.pathname === '/static-data.js') {
+      return send(res, 200, await readFile(path.join(PUBLIC, 'static-data.js')), TYPES['.js']);
+    }
+    if (url.pathname === '/api/login') return await handleLogin(req, res);
+    if (url.pathname === '/api/logout') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+      const token = cookies(req)[COOKIE];
+      if (token) sessions.delete(token);
+      return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': sessionCookie(req, '', 0) });
+    }
+    if (!authorized(req)) {
+      if (url.pathname.startsWith('/api/')) return send(res, 401, { error: 'Login required' });
+      const next = url.pathname + url.search;
+      return send(res, 302, '', 'text/plain', { Location: next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}` });
+    }
     if (url.pathname === '/api/config') {
       await resolveOwner(gh).catch(() => {});
       return send(res, 200, {
-        owner: config.owner, mode: config.ownerType, team: config.ownerType === 'org' ? config.team || null : null, days: config.days,
+        owner: config.owner, mode: config.ownerType, auth: !!config.dashPassword, team: config.ownerType === 'org' ? config.team || null : null, days: config.days,
         activeDays: config.activeDays, staleDays: config.staleDays,
         problems: configProblems(), rateLimit: getRateLimit(),
       });
@@ -66,7 +136,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, buf, TYPES[path.extname(file)] || 'application/octet-stream');
   } catch (e) {
     console.error(e);
-    return send(res, e.status === 401 || e.status === 404 ? e.status : 500, { error: e.message });
+    return send(res, [400, 401, 404, 413].includes(e.status) ? e.status : 500, { error: e.message });
   }
 });
 

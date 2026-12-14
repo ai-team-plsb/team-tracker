@@ -5,6 +5,8 @@ import { gh, ghAll, mapLimit, getRateLimit } from './github.js';
 import { toCsv } from './csv.js';
 
 const DAY = 86_400_000;
+// YYYY-MM-DD in the server's local timezone, so "today" matches the team's clock rather than UTC
+const localDay = (d) => { const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
 const opts = () => ({ token: config.token });
 
 // ---------- Which repos to track ----------
@@ -68,7 +70,7 @@ async function repoMetrics(repo, sinceIso, now) {
     language: repo.language,
     defaultBranch: repo.default_branch,
     pushedAt: repo.pushed_at,
-    daysSincePush: repo.pushed_at ? Math.floor((now - new Date(repo.pushed_at)) / DAY) : null,
+    daysSincePush: repo.pushed_at ? Math.max(0, Math.floor((now - new Date(repo.pushed_at)) / DAY)) : null,
     status: statusFor(repo.pushed_at, now),
     commits: commits.length,
     commitsCapped: commits.length >= 500,
@@ -129,9 +131,9 @@ export async function collect({ days = config.days } = {}) {
   events.sort((a, b) => (a.date < b.date ? 1 : -1));
 
   const daily = {};
-  for (let d = days - 1; d >= 0; d--) daily[new Date(now - d * DAY).toISOString().slice(0, 10)] = 0;
+  for (let d = days - 1; d >= 0; d--) daily[localDay(now - d * DAY)] = 0;
   for (const e of events) if (e.type === 'push') {
-    const k = e.date.slice(0, 10);
+    const k = localDay(e.date);
     if (k in daily) daily[k]++;
   }
 
@@ -139,15 +141,21 @@ export async function collect({ days = config.days } = {}) {
   const people = {};
   const bump = (who, field) => {
     if (!who) return;
-    people[who] ??= { login: who, commits: 0, prsOpened: 0, prsMerged: 0, repos: new Set(), lastActive: null };
+    people[who] ??= { login: who, commits: 0, prsOpened: 0, prsMerged: 0, repos: new Set(), lastActive: null, byDay: {} };
     people[who][field]++;
   };
   for (const e of events) {
-    bump(e.who, e.type === 'push' ? 'commits' : e.type === 'pr_opened' ? 'prsOpened' : 'prsMerged');
+    const field = e.type === 'push' ? 'commits' : e.type === 'pr_opened' ? 'prsOpened' : 'prsMerged';
+    bump(e.who, field);
     const p = people[e.who];
     if (p) {
       p.repos.add(e.repo);
       if (!p.lastActive || e.date > p.lastActive) p.lastActive = e.date;
+      // Per-day breakdown (local dates, same as the daily chart) so the dashboard can filter by date range
+      const d = (p.byDay[localDay(e.date)] ??= { commits: 0, prsOpened: 0, prsMerged: 0, repos: new Set(), last: null });
+      d[field]++;
+      d.repos.add(e.repo);
+      if (!d.last || e.date > d.last) d.last = e.date;
     }
   }
 
@@ -179,7 +187,11 @@ export async function collect({ days = config.days } = {}) {
     daily: Object.entries(daily).map(([date, commits]) => ({ date, commits })),
     repos: repoRows,
     people: Object.values(people)
-      .map((p) => ({ ...p, repos: [...p.repos].sort() }))
+      .map((p) => ({
+        ...p,
+        repos: [...p.repos].sort(),
+        byDay: Object.fromEntries(Object.entries(p.byDay).map(([k, d]) => [k, { ...d, repos: [...d.repos] }])),
+      }))
       .sort((a, b) => b.commits + b.prsMerged - (a.commits + a.prsMerged)),
     activity: events.slice(0, 200),
     errors,
