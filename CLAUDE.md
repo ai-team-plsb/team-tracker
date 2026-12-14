@@ -30,7 +30,7 @@ Local dashboard + snapshot CLI. **Zero npm dependencies** — Node 18+ built-ins
 - **PRs opened / merged**: from open PRs + last 100 closed PRs per repo, filtered to window
 - **Open issues**: `open_issues_count` minus open PRs
 - **Status**: active = pushed ≤ `ACTIVE_DAYS`, quiet = ≤ `STALE_DAYS`, else stale (any branch push counts)
-- **People**: rollup of commit authors + PR authors (GitHub login, else git author name), merged via `people.json` aliases
+- **People**: rollup of commit authors + PR authors (GitHub login, else git author name), merged via `people.json` aliases; `ignore` logins (e.g. `claude`) are left out of People/contributors but still count in repo commits
 
 ## API cost
 ~4 requests per repo + 1 per extra branch per refresh (+ pagination). 5000/hr with a token. Cache = `CACHE_MINUTES`. The Pages build collects 3 windows (7/14/30d) per run.

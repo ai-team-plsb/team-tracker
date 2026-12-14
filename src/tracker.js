@@ -43,6 +43,7 @@ function statusFor(pushedAt, now) {
 
 // Map a git name / login to the canonical person from people.json
 const person = (who) => (who && config.aliases[who.toLowerCase()]) || who;
+const ignored = (who) => !who || config.ignore.has(who.toLowerCase());
 
 // Commits since window start, newest first, deduped by sha. Default branch first so a
 // commit already merged is attributed to it; other branches tag commits with `branch`.
@@ -87,8 +88,8 @@ async function repoMetrics(repo, sinceIso, now) {
   // Commit authors + PR authors (opened or merged in window), so PR-only contributors still show up
   const contributors = {};
   const contributor = (who) => (contributors[who] ??= { login: who, count: 0, prs: new Set() });
-  for (const c of commits) contributor(authorOf(c)).count++;
-  for (const p of [...openedInWindow, ...merged]) if (prAuthor(p)) contributor(prAuthor(p)).prs.add(p.number);
+  for (const c of commits) if (!ignored(authorOf(c))) contributor(authorOf(c)).count++;
+  for (const p of [...openedInWindow, ...merged]) if (!ignored(prAuthor(p))) contributor(prAuthor(p)).prs.add(p.number);
 
   const last = commits[0];
   const oldestOpenPr = openPulls.reduce((a, p) => (!a || p.created_at < a ? p.created_at : a), null);
@@ -173,7 +174,7 @@ export async function collect({ days = config.days } = {}) {
   // Per-person rollup
   const people = {};
   const bump = (who, field) => {
-    if (!who) return;
+    if (ignored(who)) return;
     people[who] ??= { login: who, commits: 0, prsOpened: 0, prsMerged: 0, repos: new Set(), lastActive: null, byDay: {} };
     people[who][field]++;
   };

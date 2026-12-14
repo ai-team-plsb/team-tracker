@@ -28,18 +28,25 @@ const num = (k, d) => {
   const n = Number(env(k, d));
   return Number.isFinite(n) && n > 0 ? n : d;
 };
-// people.json: { "aliases": { "git name or login": "GitHub login to show instead" } } (keys case-insensitive)
-function loadAliases() {
+// people.json (case-insensitive):
+//   "aliases": { "git name or login": "GitHub login to show instead" }
+//   "ignore":  ["bot-or-tool login"]  — hidden from People/contributors (their commits still count per repo)
+function loadPeople() {
   const file = path.join(ROOT, 'people.json');
-  if (!existsSync(file)) return {};
+  const empty = { aliases: {}, ignore: new Set() };
+  if (!existsSync(file)) return empty;
   try {
-    const { aliases = {} } = JSON.parse(readFileSync(file, 'utf8'));
-    return Object.fromEntries(Object.entries(aliases).map(([k, v]) => [k.trim().toLowerCase(), String(v).trim()]));
+    const { aliases = {}, ignore = [] } = JSON.parse(readFileSync(file, 'utf8'));
+    return {
+      aliases: Object.fromEntries(Object.entries(aliases).map(([k, v]) => [k.trim().toLowerCase(), String(v).trim()])),
+      ignore: new Set(ignore.map((x) => String(x).trim().toLowerCase())),
+    };
   } catch (e) {
     console.warn(`⚠ people.json ignored: ${e.message}`);
-    return {};
+    return empty;
   }
 }
+const people = loadPeople();
 
 const bool = (k, d) => {
   const v = env(k, String(d)).toLowerCase();
@@ -59,7 +66,8 @@ export const config = {
   // Count commits on every branch (deduped by sha), not just the default branch
   allBranches: bool('ALL_BRANCHES', true),
   maxBranches: num('MAX_BRANCHES', 30),
-  aliases: loadAliases(),
+  aliases: people.aliases,
+  ignore: people.ignore,
   days: num('DAYS', 14),
   activeDays: num('ACTIVE_DAYS', 7),
   staleDays: num('STALE_DAYS', 30),
